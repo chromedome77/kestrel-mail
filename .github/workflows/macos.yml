@@ -9,7 +9,7 @@ on:
 
 jobs:
   mac-arm64:
-    runs-on: macos-14
+    runs-on: macos-latest  # Apple silicon
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
