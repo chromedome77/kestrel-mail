@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel Mail to-do</title>
+<style>
+  :root { --bg:#f3f3f6; --panel:#fff; --line:#e4e4ea; --text:#1b1b1f; --text2:#55586a; --text3:#8a8d9c; --accent:#5b5bd6;
+          --hi:#b42323; --hi-bg:#fde8e8; --med:#7a5200; --med-bg:#fdf1d0; --low:#0f6f4c; --low-bg:#dff5ec; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:28px 16px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .lead { color:var(--text2); margin:0 0 18px; max-width:760px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  .chip { border:1px solid var(--line); background:var(--panel); color:var(--text2); border-radius:999px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .chip.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .count { margin-left:auto; color:var(--text3); font-size:13px; }
+  .wrap { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:860px; }
+  th { text-align:left; font-size:12px; font-weight:650; color:var(--text3); text-transform:uppercase; letter-spacing:.04em; padding:10px 12px; border-bottom:1px solid var(--line); background:#fafafc; position:sticky; top:0; }
+  td { padding:10px 12px; border-bottom:1px solid #f0f0f3; vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  tr.group td { background:#f7f7fa; font-weight:700; font-size:13px; color:var(--text2); padding:8px 12px; }
+  td.what b { display:block; font-weight:650; }
+  td.what span { color:var(--text2); font-size:13px; }
+  td.why { color:var(--text2); font-size:13px; }
+  .pill { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:650; white-space:nowrap; }
+  .p-high { background:var(--hi-bg); color:var(--hi); } .p-medium { background:var(--med-bg); color:var(--med); } .p-low { background:var(--low-bg); color:var(--low); }
+  .eff { color:var(--text3); font-size:13px; white-space:nowrap; }
+  input[type=checkbox] { width:17px; height:17px; accent-color:var(--accent); cursor:pointer; margin-top:2px; }
+  tr.done td.what b, tr.done td.what span, tr.done td.why { text-decoration:line-through; color:var(--text3); }
+  .note { color:var(--text3); font-size:12.5px; margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kestrel Mail: to-do</h1>
+  <p class="lead">Further security work and enhancements, most important first within each group. Tick items off as they are done; ticks are remembered in this browser.</p>
+  <div class="bar" id="bar"></div>
+  <div class="wrap"><table>
+    <thead><tr><th></th><th>#</th><th>Item</th><th>Why it matters</th><th>Priority</th><th>Effort</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <p class="note">Effort: S = under a day, M = a few days, L = a week or more. "Verify" items are things already built but not yet proven against real servers.</p>
+</main>
+<script>
+const ITEMS = [
+  // [group, title, detail, why, priority, effort]
+  ['Security', 'Encrypt the local mail database', 'The cache in %LOCALAPPDATA%\\KestrelMail\\mail.db is plain SQLite. Encrypt it (SQLCipher) with a key kept in Windows Credential Manager.', 'Anyone or any program that can read your user folder can read all cached mail. Passwords are already protected; the mail itself is not.', 'high', 'M'],
+  ['Security', 'Verify Outlook and Gmail OAuth sign-in end to end', 'Sign in with a real Microsoft and Google account using your own client ID; confirm token refresh after an hour.', 'The sign-in code has never run against the real services.', 'high', 'S'],
+  ['Security', 'Mark saved attachments as downloaded from the internet', 'Add the Windows "Mark of the Web" to every file saved to Downloads.', 'Makes Windows, Office and SmartScreen apply their own warnings and Protected View to those files.', 'high', 'S'],
+  ['Security', 'Code-sign the exe', 'Sign kestrel-mail.exe with a code-signing certificate.', 'Removes the SmartScreen warning and lets you confirm the exe has not been altered.', 'high', 'M'],
+  ['Security', 'Remembered-sender alarm', 'Record each sender\'s verification history and reply-to address; warn loudly when a sender who always passed suddenly fails or changes reply-to.', 'Catches account takeovers and invoice fraud that the built-in brand list cannot.', 'high', 'M'],
+  ['Security', 'First-time sender screener', 'Hold mail from never-seen senders in a separate list until you allow or block the sender once.', 'Most phishing arrives from addresses you have never dealt with.', 'medium', 'M'],
+  ['Security', 'Show the real destination of forwarding links', 'Decode Microsoft Safe Links, Proofpoint and similar wrappers locally and inspect the address inside.', 'These links currently show as "destination hidden".', 'medium', 'S'],
+  ['Security', 'Updatable known-sites and brand lists', 'Let you add, edit and remove entries in the link-owner table from the app, and move the built-in business list into the same database.', 'The built-in lists are fixed at build time and came from general knowledge, not a live source.', 'medium', 'M'],
+  ['Security', 'Use the full Public Suffix List', 'Replace the simplified "main domain" rule with the official list of domain endings.', 'Unusual endings (for example .co.nz, .com.br) can be judged wrongly, which affects look-alike detection.', 'medium', 'S'],
+  ['Security', 'App lock', 'Optional PIN or Windows Hello prompt when the app starts or after it has been idle.', 'Protects mail if someone else sits down at the PC while you are signed in.', 'medium', 'M'],
+  ['Security', 'Fix the "multiple manifests" build warning', 'Find the duplicate Windows manifest and keep one.', 'It has caused no visible problem, but it is unexplained and touches how Windows loads the app.', 'medium', 'S'],
+  ['Security', 'Replace the ageing IMAP library', 'imap-proto is flagged as incompatible with a future Rust version; move to a maintained IMAP crate.', 'An unmaintained network parser is the riskiest dependency in the app.', 'medium', 'L'],
+  ['Security', 'Automated tests against a local mail server', 'Run sync, move, delete and send against a throwaway local server on every build.', 'Live mail handling currently has no automated test.', 'medium', 'M'],
+  ['Security', 'Per-sender privacy report', 'Show who tracks you, how often, and through which tracking services.', 'Turns the tracking-pixel counts into something you can act on.', 'low', 'S'],
+  ['Security', 'Signed and encrypted mail (S/MIME or OpenPGP)', 'Verify signatures on incoming mail; optionally sign and encrypt outgoing mail.', 'Needed only if your contacts use it.', 'low', 'L'],
+  ['Security', 'Retention limit for the local cache', 'Option to keep only the last N months of message bodies on disk.', 'Less stored mail means less exposed if the PC is lost or compromised.', 'low', 'S'],
+
+  ['Enhancement', 'Verify the attach-file dialog and sending attachments', 'Attach a file, send to yourself, open it on the other side.', 'Built but never clicked through.', 'high', 'S'],
+  ['Enhancement', 'Instant new mail (IMAP IDLE)', 'Keep a connection open so mail appears as it arrives instead of on a timer.', 'Removes the wait between checks.', 'high', 'M'],
+  ['Enhancement', 'Save drafts', 'Autosave the message being written to the Drafts folder and reopen it later.', 'Closing the composer currently loses the text.', 'high', 'M'],
+  ['Enhancement', 'Conversation threading', 'Group replies under the original message.', 'Long exchanges are hard to follow as separate rows.', 'medium', 'M'],
+  ['Enhancement', 'One-click unsubscribe plus cleanup', 'Use the standard one-click method where senders support it, then file or delete everything already received from that list.', 'Today unsubscribing opens a web page or prepares an email, and old mail stays.', 'medium', 'M'],
+  ['Enhancement', 'Desktop notifications', 'Notify for new mail from known and verified senders only; stay quiet for unknown ones.', 'You hear about mail that matters without the noise.', 'medium', 'S'],
+  ['Enhancement', 'Rich-text compose and signatures', 'Bold, lists, links, inline images and a per-account signature.', 'Compose is plain text only.', 'medium', 'M'],
+  ['Enhancement', 'Send queue with undo', 'Hold outgoing mail for a few seconds with an Undo button; queue it when offline.', 'Recovers from the wrong recipient or a missing attachment.', 'medium', 'S'],
+  ['Enhancement', 'Money and deadline view', 'Collect receipts, renewals, deliveries and due dates into one list, worked out on this PC.', 'Something Outlook does not offer privately.', 'medium', 'L'],
+  ['Enhancement', 'Proper installer', 'Setup exe with Start-menu shortcut, uninstaller and WebView2 check.', 'The zip has to be unpacked and launched by hand.', 'medium', 'S'],
+  ['Enhancement', 'Backup and restore', 'Export rules, sender icons, notes and settings to one file and import them again.', 'Your sender work is otherwise tied to this PC.', 'medium', 'S'],
+  ['Enhancement', 'Full-text search of message bodies', 'Index bodies as well as subject, sender and preview.', 'Search currently misses words that appear only deep in a message.', 'medium', 'M'],
+  ['Enhancement', 'Snooze and reminders', 'Hide a message until a chosen time; remind if no reply arrives.', 'Keeps the inbox for things that need action now.', 'low', 'M'],
+  ['Enhancement', 'Dark theme', 'A second colour scheme, including the charts.', 'Comfort at night; the app is light only.', 'low', 'M'],
+  ['Enhancement', 'Keyboard shortcuts', 'Move between messages, archive, reply and file without the mouse.', 'Faster triage.', 'low', 'S'],
+  ['Enhancement', 'Calendar invitations', 'Show .ics invitations as a card with date, place and a save-to-calendar button.', 'Invitations currently appear only as attachments.', 'low', 'M'],
+];
+
+const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let done = {};
+try { done = JSON.parse(localStorage.getItem('kestrel-todo') || '{}'); } catch {}
+// Built on 2026-11-13. The database was first encrypted with Windows file encryption (EFS); on 2026-11-16
+// that was replaced by SQLCipher-format encryption inside the app (SQLite3 Multiple Ciphers), with the key in
+// Credential Manager and a recovery key in Settings. On 2026-11-29 colour themes (Paper, Sage, Kestrel and the dark
+// Ink) and the lines / rows / cards list styles were added.
+for (const t of ['Encrypt the local mail database', 'Mark saved attachments as downloaded from the internet', 'Remembered-sender alarm', 'Instant new mail (IMAP IDLE)', 'Save drafts', 'Full-text search of message bodies', 'Dark theme']) if (!(t in done)) done[t] = 1;
+let filter = 'all';
+
+function draw() {
+  const chips = [['all', 'All'], ['Security', 'Security'], ['Enhancement', 'Enhancement'], ['high', 'High priority'], ['open', 'Not done']];
+  const left = ITEMS.filter(it => !done[it[1]]).length;
+  document.getElementById('bar').innerHTML = chips.map(([k, l]) => `<button class="chip${filter === k ? ' on' : ''}" data-f="${k}">${l}</button>`).join('') + `<span class="count">${left} of ${ITEMS.length} still to do</span>`;
+  let html = '', group = '', n = 0;
+  ITEMS.forEach((it, i) => {
+    const [g, title, detail, why, pri, eff] = it;
+    const show = filter === 'all' || filter === g || filter === pri || (filter === 'open' && !done[title]);
+    n = g === group ? n + 1 : 1;
+    if (!show) { group = g; return; }
+    if (g !== group || !html.includes(`data-g="${g}"`)) html += `<tr class="group" data-g="${g}"><td colspan="6">${g}</td></tr>`;
+    group = g;
+    html += `<tr class="${done[title] ? 'done' : ''}"><td><input type="checkbox" data-i="${i}" ${done[title] ? 'checked' : ''} aria-label="Done: ${esc(title)}"></td><td class="eff">${g[0]}${n}</td><td class="what"><b>${esc(title)}</b><span>${esc(detail)}</span></td><td class="why">${esc(why)}</td><td><span class="pill p-${pri}">${PRI[pri]}</span></td><td class="eff">${eff}</td></tr>`;
+  });
+  document.getElementById('rows').innerHTML = html || '<tr><td colspan="6" style="padding:24px;color:#8a8d9c">Nothing in this filter.</td></tr>';
+}
+document.addEventListener('click', e => { const f = e.target.dataset.f; if (f) { filter = f; draw(); } });
+document.addEventListener('change', e => {
+  const i = e.target.dataset.i; if (i === undefined) return;
+  const t = ITEMS[i][1]; if (e.target.checked) done[t] = 1; else delete done[t];
+  try { localStorage.setItem('kestrel-todo', JSON.stringify(done)); } catch {}
+  draw();
+});
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+# Known link destinations. Columns: domain <tab> owner <tab> kind
+# kind: official  = the owner's own site, only the owner publishes there
+#       hosted    = run by the owner, but anyone can publish pages or files there
+#       shortener = short link that hides the real destination
+#       redirect  = click-tracking or link-scanning service that forwards to another site
+# The longest matching domain wins, so docs.google.com (hosted) beats google.com (official).
+# Only domains whose ownership is well established are listed. Bump VERSION in links.rs after editing.
+
+# --- Google
+google.com	Google	official
+google.co.uk	Google	official
+google.ca	Google	official
+google.de	Google	official
+google.fr	Google	official
+google.com.au	Google	official
+gmail.com	Google	official
+youtube.com	YouTube (Google)	official
+youtu.be	YouTube (Google)	official
+android.com	Google	official
+g.co	Google	official
+withgoogle.com	Google	official
+docs.google.com	Google Docs	hosted
+drive.google.com	Google Drive	hosted
+sites.google.com	Google Sites	hosted
+forms.gle	Google Forms	hosted
+script.google.com	Google Apps Script	hosted
+groups.google.com	Google Groups	hosted
+translate.google.com	Google Translate	redirect
+storage.googleapis.com	Google Cloud Storage	hosted
+googleusercontent.com	Google	hosted
+appspot.com	Google Cloud	hosted
+web.app	Google Firebase	hosted
+firebaseapp.com	Google Firebase	hosted
+page.link	Google Firebase	hosted
+run.app	Google Cloud	hosted
+blogspot.com	Blogger (Google)	hosted
+goo.gl	Google	shortener
+
+# --- Microsoft
+microsoft.com	Microsoft	official
+live.com	Microsoft	official
+outlook.com	Microsoft	official
+hotmail.com	Microsoft	official
+office.com	Microsoft	official
+office365.com	Microsoft	official
+microsoft365.com	Microsoft	official
+microsoftonline.com	Microsoft	official
+cloud.microsoft	Microsoft	official
+windows.com	Microsoft	official
+xbox.com	Xbox (Microsoft)	official
+bing.com	Bing (Microsoft)	official
+msn.com	Microsoft	official
+skype.com	Skype (Microsoft)	official
+azure.com	Microsoft Azure	official
+visualstudio.com	Microsoft	official
+aka.ms	Microsoft	official
+linkedin.com	LinkedIn (Microsoft)	official
+lnkd.in	LinkedIn	shortener
+github.com	GitHub (Microsoft)	official
+github.io	GitHub Pages	hosted
+gist.github.com	GitHub Gist	hosted
+githubusercontent.com	GitHub	hosted
+sharepoint.com	Microsoft SharePoint	hosted
+onedrive.live.com	Microsoft OneDrive	hosted
+1drv.ms	Microsoft OneDrive	hosted
+forms.office.com	Microsoft Forms	hosted
+sway.office.com	Microsoft Sway	hosted
+sway.cloud.microsoft	Microsoft Sway	hosted
+windows.net	Microsoft Azure	hosted
+azurewebsites.net	Microsoft Azure	hosted
+azureedge.net	Microsoft Azure	hosted
+onmicrosoft.com	Microsoft 365 customer	hosted
+safelinks.protection.outlook.com	Microsoft Defender	redirect
+
+# --- Apple
+apple.com	Apple	official
+icloud.com	Apple	official
+me.com	Apple	official
+itunes.com	Apple	official
+apple.co	Apple	official
+
+# --- Amazon
+amazon.com	Amazon	official
+amazon.co.uk	Amazon	official
+amazon.ca	Amazon	official
+amazon.de	Amazon	official
+amazon.fr	Amazon	official
+amazon.it	Amazon	official
+amazon.es	Amazon	official
+amazon.in	Amazon	official
+amazon.com.au	Amazon	official
+amazon.co.jp	Amazon	official
+amazon.com.mx	Amazon	official
+a.co	Amazon	official
+amzn.to	Amazon	official
+amzn.com	Amazon	official
+primevideo.com	Amazon	official
+audible.com	Audible (Amazon)	official
+twitch.tv	Twitch (Amazon)	official
+amazonaws.com	Amazon Web Services	hosted
+cloudfront.net	Amazon Web Services	hosted
+awstrack.me	Amazon SES	redirect
+
+# --- Meta, X and other social
+facebook.com	Facebook (Meta)	official
+fb.com	Facebook (Meta)	official
+fb.me	Facebook (Meta)	official
+instagram.com	Instagram (Meta)	official
+whatsapp.com	WhatsApp (Meta)	official
+messenger.com	Messenger (Meta)	official
+threads.net	Threads (Meta)	official
+meta.com	Meta	official
+wa.me	WhatsApp chat link	hosted
+m.me	Messenger chat link	hosted
+twitter.com	X (Twitter)	official
+x.com	X (Twitter)	official
+t.co	X (Twitter)	shortener
+tiktok.com	TikTok	official
+pinterest.com	Pinterest	official
+reddit.com	Reddit	official
+discord.com	Discord	official
+discord.gg	Discord invite	hosted
+discordapp.com	Discord	hosted
+telegram.org	Telegram	official
+t.me	Telegram chat link	hosted
+snapchat.com	Snapchat	official
+tumblr.com	Tumblr	hosted
+medium.com	Medium	hosted
+substack.com	Substack	hosted
+wikipedia.org	Wikipedia	official
+
+# --- Payments and banks
+paypal.com	PayPal	official
+paypal.me	PayPal payment link	hosted
+venmo.com	Venmo (PayPal)	official
+stripe.com	Stripe	official
+squareup.com	Square	official
+square.site	Square Online	hosted
+cash.app	Cash App	official
+wise.com	Wise	official
+chase.com	Chase	official
+bankofamerica.com	Bank of America	official
+wellsfargo.com	Wells Fargo	official
+citi.com	Citi	official
+capitalone.com	Capital One	official
+americanexpress.com	American Express	official
+discover.com	Discover	official
+usbank.com	U.S. Bank	official
+fidelity.com	Fidelity	official
+schwab.com	Charles Schwab	official
+vanguard.com	Vanguard	official
+coinbase.com	Coinbase	official
+robinhood.com	Robinhood	official
+intuit.com	Intuit	official
+turbotax.com	TurboTax (Intuit)	official
+
+# --- Shopping, travel, delivery
+ebay.com	eBay	official
+etsy.com	Etsy	official
+walmart.com	Walmart	official
+target.com	Target	official
+costco.com	Costco	official
+bestbuy.com	Best Buy	official
+homedepot.com	The Home Depot	official
+lowes.com	Lowe's	official
+ikea.com	IKEA	official
+shopify.com	Shopify	official
+myshopify.com	Shopify store	hosted
+ups.com	UPS	official
+fedex.com	FedEx	official
+usps.com	U.S. Postal Service	official
+dhl.com	DHL	official
+airbnb.com	Airbnb	official
+booking.com	Booking.com	official
+expedia.com	Expedia	official
+uber.com	Uber	official
+lyft.com	Lyft	official
+doordash.com	DoorDash	official
+
+# --- Media, software, phone and internet
+netflix.com	Netflix	official
+spotify.com	Spotify	official
+disneyplus.com	Disney+	official
+hulu.com	Hulu	official
+steampowered.com	Steam (Valve)	official
+steamcommunity.com	Steam (Valve)	official
+epicgames.com	Epic Games	official
+playstation.com	PlayStation (Sony)	official
+sony.com	Sony	official
+nintendo.com	Nintendo	official
+samsung.com	Samsung	official
+adobe.com	Adobe	official
+zoom.us	Zoom	official
+slack.com	Slack (Salesforce)	official
+salesforce.com	Salesforce	official
+force.com	Salesforce customer	hosted
+oracle.com	Oracle	official
+atlassian.com	Atlassian	official
+atlassian.net	Atlassian customer	hosted
+docusign.com	Docusign	official
+docusign.net	Docusign	official
+openai.com	OpenAI	official
+chatgpt.com	OpenAI	official
+anthropic.com	Anthropic	official
+claude.ai	Anthropic	official
+mozilla.org	Mozilla	official
+yahoo.com	Yahoo	official
+aol.com	AOL (Yahoo)	official
+proton.me	Proton	official
+att.com	AT&T	official
+verizon.com	Verizon	official
+t-mobile.com	T-Mobile	official
+xfinity.com	Xfinity (Comcast)	official
+comcast.com	Comcast	official
+nytimes.com	The New York Times	official
+
+# --- Government (US)
+irs.gov	IRS (US government)	official
+ssa.gov	Social Security Administration (US government)	official
+usa.gov	US government	official
+login.gov	US government sign-in	official
+id.me	ID.me	official
+
+# --- File sharing: the service is real, the files come from whoever shared them
+dropbox.com	Dropbox	hosted
+dropboxusercontent.com	Dropbox	hosted
+box.com	Box	hosted
+wetransfer.com	WeTransfer	hosted
+we.tl	WeTransfer	hosted
+mega.nz	MEGA	hosted
+mediafire.com	MediaFire	hosted
+docsend.com	DocSend (Dropbox)	hosted
+pastebin.com	Pastebin	hosted
+
+# --- Website builders and app hosting: anyone can publish here
+wordpress.com	WordPress.com	hosted
+wixsite.com	Wix	hosted
+weebly.com	Weebly	hosted
+squarespace.com	Squarespace	hosted
+godaddysites.com	GoDaddy	hosted
+webflow.io	Webflow	hosted
+notion.site	Notion	hosted
+notion.so	Notion	hosted
+canva.site	Canva	hosted
+carrd.co	Carrd	hosted
+linktr.ee	Linktree	hosted
+telegra.ph	Telegraph (Telegram)	hosted
+netlify.app	Netlify	hosted
+vercel.app	Vercel	hosted
+herokuapp.com	Heroku (Salesforce)	hosted
+pages.dev	Cloudflare Pages	hosted
+workers.dev	Cloudflare Workers	hosted
+r2.dev	Cloudflare R2	hosted
+trycloudflare.com	Cloudflare Tunnel	hosted
+cloudflare.com	Cloudflare	official
+gitlab.io	GitLab Pages	hosted
+glitch.me	Glitch	hosted
+replit.app	Replit	hosted
+repl.co	Replit	hosted
+ngrok.io	ngrok tunnel	hosted
+ngrok.app	ngrok tunnel	hosted
+ngrok-free.app	ngrok tunnel	hosted
+typeform.com	Typeform	hosted
+jotform.com	Jotform	hosted
+surveymonkey.com	SurveyMonkey	hosted
+calendly.com	Calendly	hosted
+
+# --- Link shorteners
+bit.ly	Bitly	shortener
+tinyurl.com	TinyURL	shortener
+ow.ly	Hootsuite	shortener
+buff.ly	Buffer	shortener
+is.gd	is.gd	shortener
+v.gd	v.gd	shortener
+rebrand.ly	Rebrandly	shortener
+cutt.ly	Cuttly	shortener
+shorturl.at	ShortURL	shortener
+tiny.cc	Tiny.cc	shortener
+rb.gy	Rebrandly	shortener
+t.ly	T.LY	shortener
+dlvr.it	dlvr.it	shortener
+
+# --- Email click tracking and link scanning
+list-manage.com	Mailchimp	redirect
+mailchi.mp	Mailchimp	redirect
+campaign-archive.com	Mailchimp	hosted
+mandrillapp.com	Mailchimp	redirect
+sendgrid.net	SendGrid (Twilio)	redirect
+mailgun.org	Mailgun	redirect
+sparkpostmail.com	SparkPost	redirect
+rs6.net	Constant Contact	redirect
+exacttarget.com	Salesforce Marketing Cloud	redirect
+klclick.com	Klaviyo	redirect
+mjt.lu	Mailjet	redirect
+pstmrk.it	Postmark	redirect
+customeriomail.com	Customer.io	redirect
+urldefense.com	Proofpoint	redirect
+urldefense.proofpoint.com	Proofpoint	redirect
+mimecast.com	Mimecast	redirect

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kestrel Mail</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Start-up screen: shown while the mailbox opens and while a first download runs. It fades in only
+       after a short delay, so a quick start never flashes it. -->
+  <div id="splash">
+    <div class="splash-art"></div>
+    <div class="splash-card">
+      <img src="logo.png" alt="">
+      <h1>Kestrel Mail</h1>
+      <p class="splash-msg">Opening your mailbox…</p>
+      <div class="splash-bar indet"><i></i></div>
+      <div class="splash-sub">&nbsp;</div>
+      <div class="splash-foot"></div>
+    </div>
+  </div>
+  <div id="app"></div>
+  <div id="drawer"></div>
+  <div id="compose"></div>
+  <div id="overlay"></div>
+  <div id="toasts"></div>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="app.js"></script>
+  <script src="pages.js"></script>
+</body>
+</html>

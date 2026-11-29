@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Main window: core APIs only. Mail content is rendered in a script-less sandboxed frame and has no access to these.","local":true,"windows":["main"],"permissions":["core:default"]}}

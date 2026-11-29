@@ -1,0 +1,43 @@
+[package]
+name = "kestrel-mail"
+version = "0.1.0"
+edition = "2021"
+description = "Kestrel Mail - a private desktop email client"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+imap = "2.4"
+native-tls = "0.2"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "native-tls", "hostname"] }
+mail-parser = "0.9"
+ammonia = "4"
+# Each platform uses its own store: Windows Credential Manager, or the macOS Keychain.
+keyring = { version = "3", features = ["windows-native", "apple-native"] }
+ureq = { version = "2", features = ["json"] }
+chrono = "0.4"
+base64 = "0.22"
+rand = "0.8"
+sha2 = "0.10"
+url = "2"
+open = "5"
+rfd = "0.15"
+dirs = "5"
+utf7-imap = "0.3"
+
+# SQLite with built-in encryption (SQLite3 Multiple Ciphers) for mail.db. See vendor/libsqlite3-sys/KESTREL.md.
+[patch.crates-io]
+libsqlite3-sys = { path = "vendor/libsqlite3-sys" }
+
+# Tuned for speed, but kept portable: no CPU-specific instructions, so the build runs on any 64-bit PC.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

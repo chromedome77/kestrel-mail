@@ -1,0 +1,9 @@
+# Build output and packaged releases
+/target/
+/dist/
+*.pdb
+# Local editor and OS clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
