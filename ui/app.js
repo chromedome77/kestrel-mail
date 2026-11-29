@@ -40,9 +40,20 @@ let ui = {};
 try { ui = JSON.parse(localStorage.getItem('ui') || '{}') || {}; } catch {}
 if (!THEMES.some(t => t.id === ui.theme)) ui.theme = 'paper';
 if (!LIST_VIEWS.some(v => v.id === ui.list)) ui.list = 'cards';
+// The AOL-style view: chosen per account ('aol' or 'app'), offered once when an AOL address is opened.
+if (!ui.looks || typeof ui.looks !== 'object') ui.looks = {};
+if (!['right', 'bottom', 'off'].includes(ui.aolPane)) ui.aolPane = 'right';
+if (!['date', 'oldest', 'from', 'subject', 'unread'].includes(ui.aolSort)) ui.aolSort = 'date';
 function saveUi() { try { localStorage.setItem('ui', JSON.stringify(ui)); } catch {} }
-function applyTheme() { document.documentElement.dataset.theme = ui.theme; }
-applyTheme();
+document.documentElement.dataset.theme = ui.theme;
+
+// AOL addresses, including the older AOL-run brands and Verizon addresses that moved to AOL Mail.
+const AOL_DOMAINS = ['aol.com', 'aim.com', 'love.com', 'ygm.com', 'games.com', 'wow.com', 'cs.com', 'verizon.net'];
+const isAolAccount = a => !!a && (/(^|\.)aol\.com$/i.test(a.imap_host || '') || AOL_DOMAINS.includes(String(a.email || '').split('@').pop().toLowerCase()));
+// Folder names as AOL Mail shows them, whatever the server calls them (AOL's IMAP spam folder is "Bulk Mail").
+const AOL_LABEL = { inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', junk: 'Spam', trash: 'Trash' };
+const AOL_ORDER = ['drafts', 'sent', 'archive', 'junk', 'trash'];
+const AOL_SORTS = { date: 'Date (newest first)', oldest: 'Date (oldest first)', from: 'From', subject: 'Subject', unread: 'Unread first' };
 
 const S = {
   accounts: [], settings: {}, account: null, folders: [],
@@ -171,6 +182,31 @@ const folder = id => S.folders.find(f => f.id === id);
 const byRole = role => S.folders.find(f => f.role === role);
 const myDrafts = () => S.drafts.filter(d => d.account_id === S.account);
 
+// ---------- the AOL-style view ----------
+// Not AOL's web page: the app's own window, laid out the way AOL Mail on the web is, with the buttons
+// where AOL users expect them. Chosen per account; the rest of the app keeps its own look.
+const aolView = () => S.account != null && ui.looks[S.account] === 'aol';
+function applyTheme() { document.documentElement.dataset.theme = aolView() ? 'aol' : ui.theme; }
+function applyLayout() {
+  applyTheme();
+  const app = $('#app');
+  if (!app || !S.account || app.classList.contains('welcome')) return;
+  const aol = aolView();
+  app.classList.toggle('aol', aol);
+  for (const p of ['right', 'bottom', 'off']) app.classList.toggle('pane-' + p, aol && ui.aolPane === p);
+  app.classList.toggle('reading', S.view === 'mail' && !!S.selected);
+}
+// The messages the AOL toolbar acts on: the ticked ones, or else the one that is open.
+const aolTargets = () => (S.checked.size ? [...S.checked] : S.detail ? [S.detail.msg.id] : []);
+function sortRows() {
+  if (!aolView() || ui.aolSort === 'date') return;
+  const name = m => (m.from_name || m.from_addr || '').toLowerCase();
+  const by = { oldest: (a, b) => a.date - b.date, from: (a, b) => name(a).localeCompare(name(b)) || b.date - a.date,
+    subject: (a, b) => (a.subject || '').localeCompare(b.subject || '', undefined, { sensitivity: 'base' }) || b.date - a.date,
+    unread: (a, b) => a.seen - b.seen || b.date - a.date }[ui.aolSort];
+  S.rows.sort(by);
+}
+
 // ---------- boot ----------
 
 async function boot() {
@@ -287,10 +323,11 @@ async function useAccount(id, opts = {}) {
   Object.assign(S, { view: 'mail', folderId: byRole('inbox')?.id ?? S.folders[0]?.id ?? null, pinned: false, pooled: !!opts.pooled && S.accounts.length > 1, level: 'all', query: '', selected: null, detail: null, senders: null, dash: null });
   S.checked.clear();
   $('#app').className = '';
-  $('#app').innerHTML = '<aside id="sidebar"></aside><section id="list" class="panel"></section><section id="main" class="panel"></section><div class="split" data-split="side" title="Drag to resize. Double-click to reset."></div><div class="split" data-split="list" title="Drag to resize. Double-click to reset."></div>';
+  $('#app').innerHTML = '<header id="topbar"></header><div id="aolbar" class="aol-tools" role="toolbar"></div><aside id="sidebar"></aside><section id="list" class="panel"></section><section id="main" class="panel"></section><div class="split" data-split="side" title="Drag to resize. Double-click to reset."></div><div class="split" data-split="list" title="Drag to resize. Double-click to reset."></div>';
   applyPanes();
   await Promise.all([loadList(), loadDash()]);
   render();
+  askLook();
 }
 
 function renderWelcome() {
@@ -329,6 +366,7 @@ async function loadList() {
   // An answer that was overtaken by a newer request is dropped, so rows never sit under the wrong title.
   if (seq !== listSeq) return;
   S.rows = r.rows;
+  sortRows();
   S.counts = r.counts;
   S.more = r.more;
   S.moreLocal = r.more_local;
@@ -359,10 +397,11 @@ function render(opts = {}) {
   if (!S.account) return;
   const mail = S.view === 'mail';
   $('#app').classList.toggle('wide', !mail);
+  applyLayout();
   renderSidebar();
   if (mail) {
     renderList();
-    if (!opts.keepReader || !$('#main .reader-head, #main .empty')) renderReader();
+    if (!opts.keepReader || !$('#main .reader-head, #main .aol-read, #main .empty')) renderReader();
   } else {
     ({ dashboard: renderDashboard, senders: renderSenders, spam: renderSpam, settings: renderSettings })[S.view]();
   }
@@ -378,22 +417,54 @@ function renderSidebar() {
   const mail = S.view === 'mail' && !S.query;
   const sys = S.folders.filter(f => f.role !== 'custom');
   const custom = S.folders.filter(f => f.role === 'custom');
-  const fItem = f => `<button class="nav-item${mail && !S.pinned && !S.pooled && S.folderId === f.id ? ' on' : ''}" data-act="openFolder" data-id="${f.id}" data-drop="${f.id}"><i data-lucide="${ROLE_ICON[f.role] || 'folder'}"></i><span class="t">${esc(f.name)}</span>${f.role === 'drafts' ? (myDrafts().length ? `<span class="n">${myDrafts().length}</span>` : '') : f.unread && f.role !== 'trash' && f.role !== 'sent' ? `<span class="n">${f.unread}</span>` : ''}${f.role === 'custom' ? `<span class="del" data-act="deleteFolder" data-id="${f.id}" title="Delete folder"><i data-lucide="x"></i></span>` : ''}</button>`;
+  const fItem = (f, label = f.name, on = mail && !S.pinned && !S.pooled && S.folderId === f.id) => `<button class="nav-item${on ? ' on' : ''}" data-act="openFolder" data-id="${f.id}" data-drop="${f.id}"><i data-lucide="${ROLE_ICON[f.role] || 'folder'}"></i><span class="t">${esc(label)}</span>${f.role === 'drafts' ? (myDrafts().length ? `<span class="n">${myDrafts().length}</span>` : '') : f.unread && f.role !== 'trash' && f.role !== 'sent' ? `<span class="n">${f.unread}</span>` : ''}${f.role === 'custom' ? `<span class="del" data-act="deleteFolder" data-id="${f.id}" title="Delete folder"><i data-lucide="x"></i></span>` : ''}</button>`;
   const p = S.dash?.protection;
   const sus = S.dash?.totals?.suspicious?.messages ?? 0;
   const oldQ = $('#q'), qFocus = oldQ && document.activeElement === oldQ, qVal = qFocus ? oldQ.value : S.query, qPos = qFocus ? oldQ.selectionStart : 0;
   const navScroll = $('#sidebar .nav')?.scrollTop ?? 0;
-  $('#sidebar').innerHTML = `
-    <button class="acct" data-act="accountMenu"><span class="tile">${esc((a.name || a.email)[0].toUpperCase())}</span><span class="who"><b>${esc(a.name || a.email)}</b><span>${esc(a.email)}</span></span><i data-lucide="chevrons-up-down"></i></button>
+  const tile = `<span class="tile">${esc((a.name || a.email)[0].toUpperCase())}</span>`;
+  const aol = aolView();
+  // The AOL-style view: search and the account across the top, a big Compose button on the left, and
+  // the folders in AOL's order with AOL's names.
+  $('#topbar').innerHTML = aol ? `
+    <div class="tb-brand"><img src="logo.png" alt=""><span>Kestrel <b>Mail</b></span></div>
+    <div class="tb-search"><input id="q" placeholder="Search Mail" value="${esc(S.query)}" spellcheck="false"><button class="tb-go" data-act="runSearch" title="Search (${MOD.trim()}${MAC ? '' : '+'}K)"><i data-lucide="search"></i></button></div>
+    <span class="grow"></span>
+    <button class="acct tb-acct" data-act="accountMenu">${tile}<span class="who"><b>${esc(a.name || a.email)}</b><span>${esc(a.email)}</span></span><i data-lucide="chevron-down"></i></button>` : '';
+  const inbox = sys.find(f => f.role === 'inbox');
+  const inboxOn = id => mail && !S.pinned && !S.pooled && S.folderId === inbox?.id && (id === 'inbox' ? !['unread', 'flagged'].includes(S.level) : S.level === id);
+  const aItem = f => fItem(f, AOL_LABEL[f.role] || f.name, f.role === 'inbox' ? inboxOn('inbox') : undefined);
+  $('#sidebar').innerHTML = aol ? `
+    <button class="btn primary aol-compose" data-act="compose"><i data-lucide="pencil"></i>Compose</button>
+    <nav class="nav">
+      ${S.accounts.length > 1 ? navItem('openPooled', 'mails', 'All inboxes', mail && S.pooled, 'title="Inbox mail from every account in one list"', S.pool?.unread || '') : ''}
+      ${inbox ? aItem(inbox) : ''}
+      ${inbox ? navItem('aolSmart', 'mail', 'Unread', inboxOn('unread'), 'data-level="unread" title="Unread mail in your Inbox"') : ''}
+      ${inbox ? navItem('aolSmart', 'flag', 'Flagged', inboxOn('flagged'), 'data-level="flagged" title="Flagged mail in your Inbox"') : ''}
+      ${navItem('openPinned', 'pin', 'Pinned', mail && S.pinned && !S.pooled)}
+      ${AOL_ORDER.flatMap(r => sys.filter(f => f.role === r)).concat(sys.filter(f => f.role !== 'inbox' && !AOL_ORDER.includes(f.role))).map(aItem).join('')}
+      <div class="nav-head"><span>My Folders</span><button class="icon-btn sm" data-act="newFolder" title="New folder"><i data-lucide="plus"></i></button></div>
+      ${custom.map(f => fItem(f)).join('') || '<div class="muted" style="padding:2px 10px 6px;font-size:12.5px">Create folders to organize mail.</div>'}
+      <div class="nav-head"><span>Tools</span></div>
+      ${navItem('go', 'layout-dashboard', 'Dashboard', S.view === 'dashboard', 'data-view="dashboard"')}
+      ${navItem('go', 'users', 'Senders', S.view === 'senders', 'data-view="senders"')}
+      ${navItem('go', 'shield', 'Spam control', S.view === 'spam', 'data-view="spam"')}
+      ${navItem('go', 'settings', 'Settings', S.view === 'settings', 'data-view="settings"')}
+    </nav>
+    ${p ? `<div class="guard"><h3><i data-lucide="shield-check"></i>Protection</h3>
+      <p>${p.trackers} tracking pixel${p.trackers === 1 ? '' : 's'} blocked. ${sus ? `${sus} suspicious message${sus === 1 ? '' : 's'} flagged.` : 'Nothing suspicious right now.'}</p>
+      <button class="btn full sm" data-act="go" data-view="dashboard">View dashboard</button></div>` : ''}
+    ${syncLineHtml()}` : `
+    <button class="acct" data-act="accountMenu">${tile}<span class="who"><b>${esc(a.name || a.email)}</b><span>${esc(a.email)}</span></span><i data-lucide="chevrons-up-down"></i></button>
     <div class="search"><i data-lucide="search"></i><input id="q" placeholder="Search mail" value="${esc(S.query)}" spellcheck="false"><kbd>${MOD}K</kbd></div>
     <nav class="nav">
       ${navItem('go', 'layout-dashboard', 'Dashboard', S.view === 'dashboard', 'data-view="dashboard"')}
       ${S.accounts.length > 1 ? navItem('openPooled', 'mails', 'All inboxes', mail && S.pooled, 'title="Inbox mail from every account in one list"', S.pool?.unread || '') : ''}
-      ${sys.filter(f => f.role === 'inbox').map(fItem).join('')}
+      ${sys.filter(f => f.role === 'inbox').map(f => fItem(f)).join('')}
       ${navItem('openPinned', 'pin', 'Pinned', mail && S.pinned && !S.pooled)}
-      ${sys.filter(f => f.role !== 'inbox').map(fItem).join('')}
+      ${sys.filter(f => f.role !== 'inbox').map(f => fItem(f)).join('')}
       <div class="nav-head"><span>Folders</span><button class="icon-btn sm" data-act="newFolder" title="New folder"><i data-lucide="plus"></i></button></div>
-      ${custom.map(fItem).join('') || '<div class="muted" style="padding:2px 10px 6px;font-size:12.5px">Create folders to organize mail.</div>'}
+      ${custom.map(f => fItem(f)).join('') || '<div class="muted" style="padding:2px 10px 6px;font-size:12.5px">Create folders to organize mail.</div>'}
       <div class="nav-head"><span>People and safety</span></div>
       ${navItem('go', 'users', 'Senders', S.view === 'senders', 'data-view="senders"')}
       ${navItem('go', 'shield', 'Spam control', S.view === 'spam', 'data-view="spam"')}
@@ -431,7 +502,8 @@ function listTitle() {
 // One message in the list, drawn in the chosen list style from the same pieces. Every style keeps the
 // .row element with its pick box and hover actions, so clicking, ticking, dragging and right-click work alike.
 function itemHtml(o) {
-  const v = ui.list;
+  const aol = aolView();
+  const v = aol ? 'lines' : ui.list;
   const tags = o.tags || '';
   if (v === 'cards') {
     const who = o.avatar?.image || o.avatar?.icon ? avatarHtml(o.avatar, null, 18) : '';
@@ -442,7 +514,7 @@ function itemHtml(o) {
   }
   if (v === 'lines') {
     const after = o.warn ? `<small class="bad"> · ${esc(o.warn)}</small>` : o.snip ? `<small> · ${esc(o.snip)}</small>` : '';
-    return `<div class="row${o.cls}" ${o.attrs}>${o.pick}<span class="ring r-${o.ring}" title="${esc(o.ringTip)}"></span>
+    return `<div class="row${o.cls}" ${o.attrs}>${o.pick}${aol ? o.flag || '<span class="flag"></span>' : ''}<span class="ring r-${o.ring}" title="${esc(o.ringTip)}"></span>
       <span class="l-name" title="${esc(o.nameTip || o.name)}">${esc(o.name)}</span><span class="l-subj"><span>${esc(o.subject)}</span>${after}</span>${tags}${o.unread ? '<i class="unread-dot"></i>' : ''}<span class="time">${o.time}</span>${o.quick}</div>`;
   }
   return `<div class="row${o.cls}" ${o.attrs}>${o.pick}
@@ -472,6 +544,7 @@ function rowHtml(m) {
     snip: m.snippet,
     warn: sus ? m.trust.label : '',
     unread: !m.seen,
+    flag: `<button class="flag${m.flagged ? ' on' : ''}" data-act="aolFlag" data-id="${m.id}" title="${m.flagged ? 'Remove flag' : 'Flag this message'}"><i data-lucide="flag"></i></button>`,
     tags: `${S.pooled ? `<em class="folder-tag acct-tag" title="Received by ${esc(m.account)}">${esc(m.account.split('@')[0])}</em>` : ''}${S.query || S.pinned ? `<em class="folder-tag">${esc(m.folder)}</em>` : ''}`,
     time: `${m.has_attach ? '<i data-lucide="paperclip"></i>' : ''}${m.pinned ? '<i data-lucide="pin"></i>' : ''}${m.answered ? '<i data-lucide="reply"></i>' : ''}${esc(fmtTime(m.date))}`,
     quick: `<div class="quick">
@@ -494,6 +567,37 @@ function draftRowHtml(d) {
   });
 }
 
+// AOL Mail's toolbar, in AOL's order: Delete, Spam, Keep as New, Move, Action. It acts on the ticked
+// messages, or on the open one. Sits above the list, or above the message when it fills the window.
+function aolActionsHtml() {
+  const ids = aolTargets();
+  const dis = ids.length ? '' : ' disabled';
+  const junk = ids.length && ids.every(id => (S.rows.find(m => m.id === id) || S.detail?.msg)?.folder_role === 'junk');
+  return `<button class="tb" data-act="aolDelete"${dis} title="Delete (Del)"><i data-lucide="trash-2"></i><span>Delete</span></button>
+    ${junk ? `<button class="tb" data-act="aolNotSpam"${dis}><i data-lucide="shield-check"></i><span>Not Spam</span></button>` : `<button class="tb" data-act="aolSpam"${dis} title="Report as spam"><i data-lucide="shield-alert"></i><span>Spam</span></button>`}
+    <button class="tb" data-act="aolKeepNew"${dis} title="Mark as unread so it stays new"><i data-lucide="mail"></i><span>Keep as New</span></button>
+    <button class="tb" data-act="aolMove"${dis}><i data-lucide="folder-input"></i><span>Move</span><i data-lucide="chevron-down" class="car"></i></button>
+    <button class="tb" data-act="aolAction"${dis}><span>Action</span><i data-lucide="chevron-down" class="car"></i></button>`;
+}
+
+function selAllHtml() {
+  const n = S.checked.size;
+  return `<span class="selall"><button class="icon-btn sm" data-act="selectAll" title="${n && n === S.rows.length ? 'Clear selection' : `Select all (${MOD.trim()}${MAC ? '' : '+'}A)`}"><i data-lucide="${n && n === S.rows.length ? 'square-check' : n ? 'square-minus' : 'square'}"></i></button><button class="icon-btn sm caret" data-act="selectMenu" title="Select read, unread…"><i data-lucide="chevron-down"></i></button></span>`;
+}
+
+// The toolbar row across the top of the mail, as in AOL Mail. With the reading pane off and a message
+// open, it starts with Back.
+function renderAolBar() {
+  const bar = $('#aolbar');
+  if (!bar) return;
+  if (!aolView() || S.view !== 'mail') { bar.innerHTML = ''; return; }
+  const m = S.detail?.msg, f = m && folder(m.folder_id);
+  const back = S.pooled ? 'All inboxes' : S.query ? 'Search results' : S.pinned ? 'Pinned' : f ? AOL_LABEL[f.role] || f.name : listTitle();
+  bar.innerHTML = ui.aolPane === 'off' && S.selected
+    ? `<button class="tb" data-act="aolBack" title="Back (Esc)"><i data-lucide="arrow-left"></i><span>Back to ${esc(back)}</span></button><span class="tsep"></span>${aolActionsHtml()}`
+    : `${selAllHtml()}<span class="tsep"></span>${aolActionsHtml()}<span class="grow"></span><button class="tb" data-act="aolSort" title="Sort messages"><span>Sort: ${esc(AOL_SORTS[ui.aolSort].replace(' (newest first)', ''))}</span><i data-lucide="chevron-down" class="car"></i></button>`;
+}
+
 function renderList() {
   const c = S.counts;
   const drafts = !S.pooled && !S.pinned && !S.query && S.level === 'all' && folder(S.folderId)?.role === 'drafts' ? myDrafts() : [];
@@ -509,12 +613,17 @@ function renderList() {
   // Redrawing must not throw the reader back to the top of a list they scrolled down.
   const was = $('#list .rows'), top = was && renderList.key === S.listKey ? was.scrollTop : 0;
   renderList.key = S.listKey;
-  $('#list').className = 'panel v-' + ui.list;
+  const aol = aolView();
+  $('#list').className = 'panel ' + (aol ? 'v-lines v-aol' : 'v-' + ui.list);
   const total = c[S.level];
+  const selall = selAllHtml();
   // Checking for mail lives in the sidebar's status line, which is always on screen.
-  $('#list').innerHTML = `
+  $('#list').innerHTML = `${aol ? `
+    <div class="aol-sub"><h2><span class="ttl">${esc(listTitle())}</span>${total ? `<span class="cnt">${fmtN(total)}</span>` : ''}</h2>${S.query ? '<button class="icon-btn sm" data-act="clearSearch" title="Clear search"><i data-lucide="x"></i></button>' : ''}
+      <div class="chips">${chip('all', 'All')}${chip('trusted', 'Verified', LEVELS.trusted.color)}${chip('known', 'Known', LEVELS.known.color)}${chip('unknown', 'Unknown', LEVELS.unknown.color)}${chip('suspicious', 'Suspicious', LEVELS.suspicious.color)}</div></div>
+    ${n && S.moreLocal && n === S.rows.length ? `<div class="bulk"><span>${n} selected <button class="link" data-act="selectEverything">Select all ${S.counts[S.level] ?? ''} in this list</button></span></div>` : ''}` : `
     <div class="list-head">
-      <span class="selall"><button class="icon-btn sm" data-act="selectAll" title="${n && n === S.rows.length ? 'Clear selection' : `Select all (${MOD.trim()}${MAC ? '' : '+'}A)`}"><i data-lucide="${n && n === S.rows.length ? 'square-check' : n ? 'square-minus' : 'square'}"></i></button><button class="icon-btn sm caret" data-act="selectMenu" title="Select read, unread…"><i data-lucide="chevron-down"></i></button></span>
+      ${selall}
       <h2><span class="ttl">${esc(listTitle())}</span>${total ? `<span class="cnt">${fmtN(total)}</span>` : ''}</h2>
       ${S.query ? '<button class="icon-btn" data-act="clearSearch" title="Clear search"><i data-lucide="x"></i></button>' : ''}
       <div class="seg-ctl views" role="group" aria-label="List style">${LIST_VIEWS.map(v => `<button class="${ui.list === v.id ? 'on' : ''}" data-act="listView" data-v="${v.id}" title="${esc(v.label)}" aria-label="${esc(v.label)}" aria-pressed="${ui.list === v.id}"><i data-lucide="${v.icon}"></i></button>`).join('')}</div>
@@ -525,7 +634,7 @@ function renderList() {
       <button class="icon-btn sm" data-act="bulkRead" title="Mark as read"><i data-lucide="mail-open"></i></button>
       <button class="icon-btn sm" data-act="bulkSpam" title="Mark as spam"><i data-lucide="shield-alert"></i></button>
       <button class="icon-btn sm" data-act="bulkTrash" title="Delete"><i data-lucide="trash-2"></i></button>
-      <button class="icon-btn sm" data-act="bulkClear" title="Clear selection"><i data-lucide="x"></i></button></div>` : ''}
+      <button class="icon-btn sm" data-act="bulkClear" title="Clear selection"><i data-lucide="x"></i></button></div>` : ''}`}
     <div class="rows${n ? ' picking' : ''}">
       ${drafts.length ? `<div class="sect">Unsent drafts on ${HERE}</div>${drafts.map(draftRowHtml).join('')}${S.rows.length ? '<div class="sect">On the mail server</div>' : ''}` : ''}
       ${S.rows.length || drafts.length ? '' : `<div class="empty" style="margin-top:60px"><i data-lucide="${emptyText[0]}"></i><b>${emptyText[1]}</b>${emptyText[2]}</div>`}
@@ -534,6 +643,7 @@ function renderList() {
       ${S.moreLocal ? `<div class="more"><button class="btn sm" data-act="moreLocal">Show more messages</button></div>` : S.more && S.level === 'all' && f ? `<div class="more"><button class="btn sm" data-act="older">Load older messages</button></div>` : ''}
     </div>`;
   if (top) $('#list .rows').scrollTop = top;
+  renderAolBar();
 }
 
 // ---------- reader ----------
@@ -617,6 +727,7 @@ function factsHtml(d) {
 function renderReader() {
   const d = S.detail;
   const main = $('#main');
+  applyLayout();
   if (!d) {
     main.innerHTML = `<div class="empty"><i data-lucide="mail-open"></i><b>Select a message</b>Pick something from the list to read it here.</div>`;
     return;
@@ -627,6 +738,28 @@ function renderReader() {
   // Suspicious mail keeps its full-width warning: that one must not be missed.
   const unsafeList = d.unsubscribe && t.level === 'suspicious';
   const warn = !outgoing && t.level === 'suspicious' ? `<div class="notice n-suspicious"><i data-lucide="${LEVELS[t.level].icon}"></i><div class="grow"><b>${esc(t.label)}.</b> ${esc(t.reason)}.${unsafeList ? ' It also offers an unsubscribe link: do not use it, that would only confirm your address is real.' : ''}</div><div class="acts">${inJunk ? '' : `<button class="btn sm danger" data-act="spam" data-id="${m.id}"><i data-lucide="shield-alert"></i>Move to Spam</button>`}${unsafeList || inJunk ? `<button class="btn sm danger" data-act="status" data-status="blocked" data-addr="${esc(m.from_addr)}"><i data-lucide="ban"></i>Block</button>` : ''}</div></div>` : '';
+  const imgs = d.remote_images && !S.showImages ? `<div class="notice n-plain"><i data-lucide="image-off"></i><div class="grow">Remote images are blocked so the sender cannot tell that you opened this${m.trackers ? ` (${m.trackers} tracking pixel${m.trackers === 1 ? '' : 's'} found)` : ''}.</div><div class="acts"><button class="btn sm" data-act="showImages">Load images</button></div></div>` : '';
+  const atts = d.attachments.length ? `<div class="atts">${d.attachments.map(a => `<button class="att${a.risky ? ' risky' : ''}" data-act="saveAtt" data-index="${a.index}" title="Save to Downloads"><span class="ic"><i data-lucide="${a.risky ? 'file-warning' : 'paperclip'}"></i></span><span><b>${esc(a.name)}</b><small>${fmtSize(a.size)}${a.risky ? ' · can run code, be careful' : ''}</small></span></button>`).join('')}</div>` : '';
+  if (aolView()) {
+    // AOL's message view: subject on top, then the sender with Reply, Reply All and Forward beside it.
+    renderAolBar();
+    main.innerHTML = `
+      <div class="reader-scroll aol-read">
+        <h1>${esc(m.subject || '(no subject)')}</h1>
+        <div class="aol-from">
+          <div data-act="sender" data-addr="${esc(m.from_addr)}" style="cursor:pointer" title="Sender details">${avatarHtml(m.avatar, outgoing ? null : t, 40)}</div>
+          <div class="who" data-act="sender" data-addr="${esc(m.from_addr)}"><b title="Sender details"><span class="nm">${esc(m.from_name || m.from_addr)}</span> <small>&lt;${esc(m.from_addr)}&gt;</small></b>
+            <div class="aol-to">To: ${esc(m.to || '-')}${d.cc ? ` · Cc: ${esc(d.cc)}` : ''}${d.reply_to && d.reply_to !== m.from_addr ? ` · Replies go to ${esc(d.reply_to)}` : ''}</div>
+            ${outgoing ? '' : factsHtml(d)}</div>
+          <div class="aol-side"><span class="aol-when">${esc(fmtFull(m.date))}</span>
+            <div class="aol-reply"><button class="tb" data-act="reply"><i data-lucide="reply"></i><span>Reply</span></button><button class="tb" data-act="replyAll"><i data-lucide="reply-all"></i><span>Reply All</span></button><button class="tb" data-act="forward"><i data-lucide="forward"></i><span>Forward</span></button></div></div>
+        </div>
+        ${warn}${imgs}
+        <div id="frame"></div>
+        ${atts}
+      </div>`;
+    return mountFrame($('#frame'), d.html, S.showImages);
+  }
   main.innerHTML = `
     <div class="reader-head">
       <div data-act="sender" data-addr="${esc(m.from_addr)}" style="cursor:pointer" title="Sender details">${avatarHtml(m.avatar, outgoing ? null : t, 42)}</div>
@@ -647,9 +780,9 @@ function renderReader() {
       <h1>${esc(m.subject || '(no subject)')}</h1>
       <div class="meta"><span>${esc(fmtFull(m.date))}</span><span><b>To</b> ${esc(m.to || '-')}</span>${d.cc ? `<span><b>Cc</b> ${esc(d.cc)}</span>` : ''}${d.reply_to && d.reply_to !== m.from_addr ? `<span><b>Replies go to</b> ${esc(d.reply_to)}</span>` : ''}</div>
       ${warn}
-      ${d.remote_images && !S.showImages ? `<div class="notice n-plain"><i data-lucide="image-off"></i><div class="grow">Remote images are blocked so the sender cannot tell that you opened this${m.trackers ? ` (${m.trackers} tracking pixel${m.trackers === 1 ? '' : 's'} found)` : ''}.</div><div class="acts"><button class="btn sm" data-act="showImages">Load images</button></div></div>` : ''}
+      ${imgs}
       <div id="frame"></div>
-      ${d.attachments.length ? `<div class="atts">${d.attachments.map(a => `<button class="att${a.risky ? ' risky' : ''}" data-act="saveAtt" data-index="${a.index}" title="Save to Downloads"><span class="ic"><i data-lucide="${a.risky ? 'file-warning' : 'paperclip'}"></i></span><span><b>${esc(a.name)}</b><small>${fmtSize(a.size)}${a.risky ? ' · can run code, be careful' : ''}</small></span></button>`).join('')}</div>` : ''}
+      ${atts}
     </div>`;
   mountFrame($('#frame'), d.html, S.showImages);
 }
@@ -802,8 +935,9 @@ function rowMenu(x, y, id) {
     { icon: 'forward', label: 'Forward', run: then('forward') },
     '-',
     m.seen
-      ? { icon: 'mail', label: 'Mark as unread', run: async () => { await call('set_flag', { ids: [id], flag: 'seen', value: false }); if (S.selected === id) { S.selected = null; S.detail = null; } refresh(); } }
+      ? { icon: 'mail', label: aolView() ? 'Keep as New' : 'Mark as unread', run: async () => { await call('set_flag', { ids: [id], flag: 'seen', value: false }); if (S.selected === id) { S.selected = null; S.detail = null; } refresh(); } }
       : { icon: 'mail-open', label: 'Mark as read', run: async () => { await call('set_flag', { ids: [id], flag: 'seen', value: true }); refresh({ keep: true }); } },
+    aolView() && { icon: 'flag', label: m.flagged ? 'Remove Flag' : 'Flag', run: () => setFlagged([id], !m.flagged) },
     { icon: m.pinned ? 'pin-off' : 'pin', label: m.pinned ? 'Unpin' : 'Pin to top', run: () => A.togglePin(el) },
     { icon: 'folder-input', label: 'Move to…', run: at => moveMenu(at, [id]) },
     { icon: 'square-check', label: S.checked.has(id) ? 'Unselect' : 'Select', run: () => A.pick(el) },
@@ -1076,6 +1210,55 @@ ${esc(c.body)}</textarea>
   icons();
 }
 
+// ---------- AOL-style view: helpers ----------
+
+function runSearch(v) {
+  Object.assign(S, { query: String(v || '').trim(), view: 'mail', level: 'all', selected: null, detail: null });
+  loadList().then(() => { render(); $('#q')?.focus(); });
+}
+
+async function setFlagged(ids, value) {
+  await call('set_flag', { ids, flag: 'flagged', value });
+  for (const m of S.rows) if (ids.includes(m.id)) m.flagged = value;
+  if (S.detail && ids.includes(S.detail.msg.id)) S.detail.msg.flagged = value;
+  toast(value ? (ids.length === 1 ? 'Flagged.' : `${ids.length} messages flagged.`) : 'Flag removed.');
+  if (S.level === 'flagged') { S.checked.clear(); return refresh({ keep: true }); }
+  renderList(); icons();
+}
+
+// Printing: Windows prints the window itself; on macOS the app opens the system print dialog.
+// The print styles show just the open message.
+function printMessage() {
+  if (MAC) call('print_view'); else window.print();
+}
+
+// Miniature windows for the "how should this look" choice.
+const aolPreview = () => `<span class="aprev" data-theme="aol"><i class="ap-top"><u></u></i><i class="ap-side"><u></u></i><i class="ap-list"><u></u><u></u><u></u><u></u><u></u><u></u></i><i class="ap-read"><u></u><u></u><u></u></i></span>`;
+const appPreview = () => `<span class="tprev" data-theme="${ui.theme}"><i class="tp-side"></i><i class="tp-col"><u></u><u></u><u></u></i><i class="tp-read"><u></u><u></u><u></u><u></u></i></span>`;
+
+// Asked once, the first time an AOL address is opened. "Decide later" (or Esc) asks again next time.
+function askLook() {
+  const a = acct();
+  if (!isAolAccount(a) || ui.looks[a.id] || $('#overlay').innerHTML) return;
+  modal(`<div class="modal"><div class="modal-head"><h2>How should ${esc(a.email)} look?</h2></div>
+    <div class="modal-body"><p style="color:var(--text-2)">This is an AOL address. Kestrel Mail can lay it out like AOL Mail on the web, with the buttons where you are used to them, or use its own design.</p>
+      <div class="looks">
+        <button class="look" data-look="aol">${aolPreview()}<b>AOL-style view</b><small>Search across the top, Compose on the left, and Delete, Spam, Keep as New, Move and Action above your mail.</small></button>
+        <button class="look" data-look="app">${appPreview()}<b>Kestrel view</b><small>The app's own design, with cards or lines and colour themes.</small></button>
+      </div>
+      <p class="hint" style="margin-top:10px">You can change this any time in Settings, under Appearance.</p></div>
+    <div class="modal-foot"><button class="btn" data-act="closeModal">Decide later</button></div></div>`);
+  document.querySelectorAll('#overlay .look').forEach(b => { b.onclick = () => { closeModal(); setLook(a.id, b.dataset.look); }; });
+  $('#overlay .look').focus();
+}
+
+function setLook(id, look) {
+  ui.looks[id] = look;
+  saveUi();
+  S.checked.clear();
+  if (id === S.account) { S.selected = null; S.detail = null; loadList().then(() => render()); } else render();
+}
+
 // ---------- actions ----------
 
 const A = {
@@ -1188,6 +1371,61 @@ const A = {
   },
   syncError: () => toast((S.sync[S.account] || {}).message || 'Sync failed.', { error: true, action: 'Try again', onAction: () => A.sync() }),
   listView: el => { ui.list = el.dataset.v; saveUi(); renderList(); icons(); },
+  // The AOL-style view's buttons.
+  runSearch: () => runSearch($('#q')?.value),
+  aolSmart: async el => {
+    const inbox = byRole('inbox');
+    if (!inbox) return;
+    Object.assign(S, { view: 'mail', folderId: inbox.id, pinned: false, pooled: false, query: '', level: el.dataset.level, selected: null, detail: null });
+    S.checked.clear(); await loadList(); render();
+  },
+  aolBack: () => { S.selected = null; S.detail = null; render(); },
+  aolDelete: () => { if (S.checked.size) return A.bulkTrash(); if (S.detail) return A.trash({ dataset: { id: S.detail.msg.id } }); },
+  aolSpam: () => { if (S.checked.size) return A.bulkSpam(); if (S.detail) return A.spam({ dataset: { id: S.detail.msg.id } }); },
+  aolNotSpam: async () => {
+    const ids = aolTargets();
+    if (!ids.length) return;
+    await call('not_spam', { ids }); S.checked.clear();
+    toast(ids.length === 1 ? 'Moved back to Inbox.' : `${ids.length} messages moved back to Inbox.`);
+    afterRemove(ids);
+  },
+  // AOL's "Keep as New": the message goes back to unread and you return to your mail.
+  aolKeepNew: async () => {
+    const ids = aolTargets();
+    if (!ids.length) return;
+    await call('set_flag', { ids, flag: 'seen', value: false });
+    S.checked.clear();
+    if (ids.includes(S.selected)) { S.selected = null; S.detail = null; }
+    toast(ids.length === 1 ? 'Kept as new.' : `${ids.length} messages kept as new.`);
+    await refresh(); renderReader(); icons();
+  },
+  aolMove: el => { const ids = aolTargets(); if (ids.length) moveMenu(el, ids); },
+  aolFlag: el => { const id = Number(el.dataset.id); const m = S.rows.find(x => x.id === id); setFlagged([id], !m?.flagged); },
+  aolAction: el => {
+    const ids = aolTargets();
+    if (!ids.length) return;
+    const rows = ids.map(id => S.rows.find(m => m.id === id) || (S.detail?.msg.id === id ? S.detail.msg : null)).filter(Boolean);
+    const one = rows.length === 1 ? rows[0] : null;
+    const theirs = one && one.from_addr && !['sent', 'drafts'].includes(one.folder_role);
+    const flagged = rows.length && rows.every(m => m.flagged);
+    const r = el.getBoundingClientRect();
+    ctxMenu(r.left, r.bottom + 4, [
+      { icon: 'mail-open', label: 'Mark as Read', run: async () => { await call('set_flag', { ids, flag: 'seen', value: true }); S.checked.clear(); refresh({ keep: true }); } },
+      { icon: 'flag', label: flagged ? 'Remove Flag' : 'Flag', run: () => setFlagged(ids, !flagged) },
+      one && { icon: one.pinned ? 'pin-off' : 'pin', label: one.pinned ? 'Unpin' : 'Pin to Top', run: () => A.togglePin({ dataset: { id: String(one.id) } }) },
+      S.detail && one && S.detail.msg.id === one.id && { icon: 'printer', label: 'Print', run: () => printMessage() },
+      theirs && '-',
+      theirs && { icon: 'user-round', label: 'Sender Details', run: () => openSender(one.from_addr) },
+      theirs && { icon: 'search', label: 'All Mail from This Sender', run: () => searchFor(one.from_addr) },
+      theirs && { icon: 'ban', label: 'Block Sender…', danger: true, run: () => blockMenu(r.left, r.bottom + 4, one.from_addr, one.account_id) },
+    ]);
+  },
+  aolSort: el => {
+    const r = el.getBoundingClientRect();
+    ctxMenu(Math.max(8, r.right - 232), r.bottom + 4, Object.entries(AOL_SORTS).map(([k, label]) => ({ icon: ui.aolSort === k ? 'check' : 'arrow-down-up', label, run: async () => { ui.aolSort = k; saveUi(); await loadList(); renderList(); icons(); } })));
+  },
+  setLook: el => setLook(Number(el.dataset.id), el.dataset.look),
+  setAolPane: el => { ui.aolPane = el.dataset.pane; saveUi(); render(); },
   setTheme: el => { ui.theme = el.dataset.themeId; saveUi(); applyTheme(); render(); },
   older: async el => { el.disabled = true; el.textContent = 'Loading…'; try { await call('load_older', { folder: S.folderId }); } catch { el.disabled = false; el.textContent = 'Load older messages'; } },
   moreLocal: async () => { S.limit += 600; await loadList(); renderList(); icons(); },
@@ -1262,11 +1500,11 @@ document.addEventListener('click', ev => {
 
 document.addEventListener('keydown', ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('#q')?.focus(); $('#q')?.select(); }
-  if (ev.key === 'Escape') { if ($('.menu')) closeMenu(); else if ($('#overlay').innerHTML) closeModal(); else if ($('#drawer').innerHTML) closeDrawer(); }
+  if (ev.key === 'Escape') { if ($('.menu')) closeMenu(); else if ($('#overlay').innerHTML) closeModal(); else if ($('#drawer').innerHTML) closeDrawer(); else if (aolView() && ui.aolPane === 'off' && S.view === 'mail' && S.selected && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) A.aolBack(); }
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a' && !typing && S.view === 'mail' && S.account && !S.compose && !$('#overlay').innerHTML) { ev.preventDefault(); A.selectAll(); }
   if (ev.key === 'Delete' && !ev.repeat && !typing && !S.compose && !$('#overlay').innerHTML && !$('.menu') && S.view === 'mail' && S.detail) A.trash({ dataset: { id: S.detail.msg.id } });
-  if (ev.key === 'Enter' && ev.target.id === 'q') { S.query = ev.target.value.trim(); S.view = 'mail'; S.level = 'all'; S.selected = null; S.detail = null; loadList().then(() => { render(); $('#q').focus(); }); }
+  if (ev.key === 'Enter' && ev.target.id === 'q') runSearch(ev.target.value);
 });
 document.addEventListener('contextmenu', ev => {
   // Text boxes keep the usual cut, copy and paste menu.

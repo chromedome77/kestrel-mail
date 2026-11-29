@@ -157,6 +157,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
+            commands::print_view,
             commands::set_setting,
             commands::add_account,
             commands::add_demo_account,

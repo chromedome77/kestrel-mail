@@ -353,7 +353,7 @@ pub fn list_messages(state: St<'_>, account: i64, folder: Option<i64>, pinned: b
         } else {
             vec![]
         };
-        let mut counts: BTreeMap<&str, usize> = ["all", "unread", "trusted", "known", "unknown", "suspicious", "blocked"].into_iter().map(|k| (k, 0)).collect();
+        let mut counts: BTreeMap<&str, usize> = ["all", "unread", "flagged", "trusted", "known", "unknown", "suspicious", "blocked"].into_iter().map(|k| (k, 0)).collect();
         let mut rows = Vec::new();
         let cap = limit.unwrap_or(600).clamp(100, 5000);
         let mut kept = 0usize;
@@ -363,10 +363,14 @@ pub fn list_messages(state: St<'_>, account: i64, folder: Option<i64>, pinned: b
             if !m.seen {
                 *counts.get_mut("unread").unwrap() += 1;
             }
+            if m.flagged {
+                *counts.get_mut("flagged").unwrap() += 1;
+            }
             *counts.entry(trust.level).or_insert(0) += 1;
             let keep = match level.as_str() {
                 "" | "all" => true,
                 "unread" => !m.seen,
+                "flagged" => m.flagged,
                 l => trust.level == l,
             };
             // Only the rows that will be shown are built in full.
@@ -795,6 +799,13 @@ fn mark_downloaded(path: &std::path::Path) -> bool {
 #[cfg(not(any(windows, target_os = "macos")))]
 fn mark_downloaded(_path: &std::path::Path) -> bool {
     false
+}
+
+/// Opens the system print dialog for the window. Windows prints from the page itself (window.print);
+/// the macOS web view needs the app to ask.
+#[tauri::command]
+pub fn print_view(window: tauri::WebviewWindow) -> R<()> {
+    window.print().map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]

@@ -812,3 +812,208 @@ code { background: var(--code-bg); border-radius: 4px; padding: 0 4px; font: 12p
 .tprev .tp-read u { display: block; height: 4px; border-radius: 2px; background: var(--line); }
 .tprev .tp-read u:first-child { width: 70%; height: 5px; background: var(--text); opacity: .75; margin-bottom: 2px; }
 .tprev .tp-read u:last-child { width: 40%; height: 9px; border-radius: 3px; background: var(--accent); margin-top: auto; }
+
+/* ---------- AOL-style view ----------
+   The app's own window laid out like AOL Mail on the web: white, AOL-blue Compose and search, folders on
+   the left, a toolbar row (Delete, Spam, Keep as New, Move, Action) across the mail, a plain list and a
+   reading pane on the right, at the bottom or off. Chosen per account in Settings > Appearance. */
+[data-theme=aol] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f5f7fa;
+  --hover: #eef3fb;
+  --line: #dde2e8;
+  --line-soft: #edf0f4;
+  --text: #1d2228;
+  --text-2: #464e56;
+  --text-3: #7b838c;
+  --accent: #0f69ff;
+  --accent-2: #0a55d6;
+  --accent-soft: #e6effe;
+  --on-accent: #fff;
+  --side-hover: #e9eef5;
+  --side-btn-hover: #dfe6ef;
+  --nav-on: #dde9fd;
+  --nav-on-shadow: none;
+  --row-on: #e3edfd;
+  --tick: #9aa3ad;
+  --faint: #b6bcc4;
+  --thumb: #cdd3da;
+  --thumb-hover: #aeb6c0;
+  --switch-off: #c7cdd5;
+  --guard: #edf1f6;
+  --guard-meter: #cfdcf2;
+  --tile-bg: #0f69ff;
+  --tile-ink: #fff;
+  --tile-radius: 50%;
+  --chip-on: #0f69ff;
+  --chip-on-ink: #fff;
+  --code-bg: #eef1f5;
+  --axis: #c6ccd4;
+  --dark: #26282d;
+  --dark-hover: #3a3d44;
+  --dark-ink: #cfd3da;
+  --mix-bg: #fff;
+  --mix-ink: #000;
+  --tint: 15%;
+  --scrim: rgba(20, 30, 50, .3);
+  --panel-shadow: none;
+  --column: #ffffff;
+  --card: #ffffff;
+  --card-line: #dde2e8;
+  --card-line-hover: #c6ccd4;
+  --card-shadow: none;
+  --card-shadow-hover: 0 2px 8px rgba(20, 30, 50, .1);
+  --tag-bg: #eef1f5;
+}
+html[data-theme=aol] body { font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif; font-size: 13.5px; }
+
+#topbar, #aolbar { display: none; }
+#app.aol { padding: 0; gap: 0; grid-template-rows: 60px 50px minmax(0, 1fr); }
+#app.aol .panel { border-radius: 0; box-shadow: none; }
+#app.aol #topbar { display: flex; align-items: center; gap: 18px; grid-column: 1 / -1; grid-row: 1; min-width: 0; padding: 0 16px 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#app.aol #aolbar { display: flex; align-items: center; gap: 2px; grid-column: 2 / -1; grid-row: 2; min-width: 0; padding: 0 12px 0 8px; background: var(--panel); border-bottom: 1px solid var(--line); overflow: hidden; }
+#app.aol #sidebar { grid-column: 1; grid-row: 2 / 4; padding: 9px 10px 8px; gap: 10px; background: var(--panel-2); border-right: 1px solid var(--line); }
+#app.aol #list { grid-column: 2; grid-row: 3; border-right: 1px solid var(--line); }
+#app.aol #main { grid-column: 3; grid-row: 3; }
+#app.aol .grow { flex: 1; min-width: 0; }
+
+/* Top bar: the app's name, AOL-style search with its blue button, and the account. */
+.tb-brand { display: flex; align-items: center; gap: 9px; flex: none; width: calc(var(--w-side) - 36px); font-size: 18px; letter-spacing: -.01em; white-space: nowrap; }
+.tb-brand img { width: 28px; height: 28px; }
+.tb-brand b { font-weight: 700; }
+.tb-search { flex: 1; max-width: 640px; min-width: 160px; display: flex; height: 38px; }
+.tb-search input { flex: 1; min-width: 0; border: 1px solid #b4bcc6; border-right: 0; border-radius: 4px 0 0 4px; padding: 0 12px; outline: none; background: var(--panel); font-size: 14px; }
+.tb-search input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.tb-go { width: 50px; border-radius: 0 4px 4px 0; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+.tb-go:hover { background: var(--accent-2); }
+.tb-go svg.lucide { width: 18px; height: 18px; stroke-width: 2.4; }
+.tb-acct { width: auto; max-width: 300px; flex: none; }
+#app.aol .acct:hover { background: var(--side-hover); }
+
+/* Left side: the big Compose button level with the toolbar, then the folders. */
+.aol-compose { height: 34px; justify-content: center; font-size: 14.5px; font-weight: 700; border-radius: 18px; flex: none; margin: 0 4px; }
+.aol-compose svg.lucide { width: 16px; height: 16px; }
+#app.aol .nav-item { height: 32px; margin-left: -10px; width: calc(100% + 10px); padding-left: 20px; border-radius: 0 16px 16px 0; color: var(--text); font-weight: 500; }
+#app.aol .nav-item.on { color: var(--accent-2); font-weight: 700; }
+#app.aol .nav-item .n { color: var(--accent-2); font-weight: 700; }
+#app.aol .nav-head { padding: 14px 10px 4px; font-size: 12px; }
+#app.aol .guard { border: 1px solid var(--line); }
+
+/* The toolbar row: AOL's buttons in AOL's order. */
+.tb { height: 32px; padding: 0 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; font-size: 13px; white-space: nowrap; flex: none; }
+.tb:hover { background: var(--hover); }
+.tb[disabled] { opacity: .38; cursor: default; background: none; }
+.tb svg.lucide { width: 16px; height: 16px; color: var(--text-2); }
+.tb svg.car { width: 13px; height: 13px; margin-left: -2px; }
+.tsep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; flex: none; }
+#aolbar .selall { margin: 0 2px 0 0; }
+
+/* Splitters sit on the borders. */
+#app.aol .split { top: 60px; bottom: 0; }
+#app.aol .split[data-split=side] { left: calc(var(--w-side) - 5px); }
+#app.aol .split[data-split=list] { top: 110px; left: calc(var(--w-side) + var(--w-list) - 5px); }
+#app.aol.pane-off .split[data-split=list], #app.aol.pane-bottom .split[data-split=list] { display: none; }
+
+/* Pages such as Settings take the whole area beside the folders. */
+#app.aol.wide #aolbar { display: none; }
+#app.aol.wide #main { grid-column: 2; grid-row: 2 / 4; }
+
+/* Reading pane off: an opened message takes the list's place, and Back returns to the list where it was. */
+#app.aol.pane-off:not(.wide) { grid-template-columns: var(--w-side) minmax(0, 1fr); }
+#app.aol.pane-off:not(.wide) #main { grid-column: 2; grid-row: 3; }
+#app.aol.pane-off.reading:not(.wide) #list { visibility: hidden; }
+#app.aol.pane-off:not(.reading):not(.wide) #main { visibility: hidden; }
+#app.aol.pane-off #list { border-right: 0; }
+
+/* Reading pane at the bottom. */
+#app.aol.pane-bottom:not(.wide) { grid-template-columns: var(--w-side) minmax(0, 1fr); grid-template-rows: 60px 50px minmax(150px, 42%) minmax(0, 1fr); }
+#app.aol.pane-bottom:not(.wide) #sidebar { grid-row: 2 / 5; }
+#app.aol.pane-bottom:not(.wide) #list { grid-column: 2; grid-row: 3; border-right: 0; border-bottom: 1px solid var(--line); }
+#app.aol.pane-bottom:not(.wide) #main { grid-column: 2; grid-row: 4; }
+
+/* The list: a heading with the trust filters, then plain rows with a tick box and a flag. */
+.aol-sub { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 10px 14px 8px; border-bottom: 1px solid var(--line-soft); flex: none; }
+.aol-sub h2 { font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.aol-sub h2 .ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aol-sub h2 .cnt { font-size: 13px; font-weight: 500; color: var(--text-3); }
+.aol-sub .chips { padding: 0; margin-left: auto; gap: 4px; }
+.aol-sub .chip { height: 24px; padding: 0 8px; border: 0; background: none; font-size: 12px; }
+.aol-sub .chip:hover { background: var(--hover); }
+.aol-sub .chip.on { background: var(--accent-soft); color: var(--accent-2); }
+#list.v-aol .rows { padding: 0 0 10px; }
+#list.v-aol .row { height: 40px; gap: 9px; padding: 0 12px 0 10px; border-radius: 0; border-bottom: 1px solid var(--line-soft); }
+#list.v-aol .row:hover { background: var(--hover); }
+#list.v-aol .row.on { background: var(--row-on); box-shadow: inset 3px 0 var(--accent); }
+#list.v-aol .row.picked { background: var(--accent-soft); }
+#list.v-aol .row .pick { position: static; display: grid; transform: none; flex: none; }
+#list.v-aol .row:hover .ring, #list.v-aol .picking .row .ring, #list.v-aol .row.picked .ring { visibility: visible; }
+#list.v-aol .ring { width: 11px; height: 11px; border-width: 2px; }
+#list.v-aol .l-name { flex: 0 1 32%; max-width: 210px; color: var(--text); font-weight: 400; }
+#list.v-aol .l-subj { color: var(--text); }
+#list.v-aol .row.unread .l-name, #list.v-aol .row.unread .l-subj > span { font-weight: 700; }
+#list.v-aol .row.unread { box-shadow: inset 3px 0 var(--accent); }
+#list.v-aol .row .unread-dot { display: none; }
+#list.v-aol .row .time { color: var(--text-2); font-size: 12.5px; }
+#list.v-aol .row.unread .time { color: var(--text); font-weight: 700; }
+#list.v-aol .sect { padding: 10px 14px 6px; border-bottom: 1px solid var(--line-soft); }
+.flag { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: transparent; flex: none; }
+.flag svg.lucide { width: 14px; height: 14px; }
+.row:hover .flag { color: var(--faint); }
+.flag:hover { color: var(--text-2) !important; background: var(--side-hover); }
+.flag.on, .row:hover .flag.on { color: #e8590c; }
+.flag.on svg { fill: #e8590c; }
+#list.v-aol .bulk { margin: 6px 10px; }
+
+/* The open message: subject first, then the sender with Reply, Reply All and Forward beside it. */
+.aol-read { padding: 18px 24px 26px; }
+.aol-read h1 { font-size: 21px; font-weight: 700; margin-bottom: 14px; }
+.aol-from { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.aol-from .who { flex: 1; min-width: 0; cursor: pointer; }
+.aol-from .who b { font-weight: 700; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aol-from .who b small { font-weight: 400; color: var(--text-3); font-size: 12.5px; user-select: text; }
+.aol-to { color: var(--text-3); font-size: 12.5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+.aol-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.aol-when { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.aol-reply { display: flex; gap: 2px; }
+.aol-reply .tb { height: 30px; padding: 0 8px; }
+@container (max-width: 560px) { .aol-reply .tb span { display: none; } }
+#main { container-type: inline-size; }
+
+/* "How should this look" choice and the per-account setting. */
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.look { display: flex; flex-direction: column; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 11px; background: var(--panel); }
+.look:hover, .look:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
+.look b { font-weight: 650; padding: 4px 3px 0; }
+.look small { color: var(--text-3); font-size: 12px; padding: 0 3px; line-height: 1.4; }
+.look .tprev, .look .aprev { height: 104px; }
+.apphead { font-size: 12.5px; font-weight: 650; color: var(--text-2); margin: 18px 0 6px; }
+.card .rule .seg-ctl { flex: none; }
+.card .rule .seg-ctl button { height: 26px; font-size: 12.5px; }
+.aprev { display: grid; grid-template-columns: 22% 1fr 1fr; grid-template-rows: 14px 10px 1fr; height: 82px; border-radius: 8px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+.aprev i { display: block; min-width: 0; }
+.aprev .ap-top { grid-column: 1 / -1; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
+.aprev .ap-top u { display: block; width: 46%; height: 6px; border: 1px solid #b4bcc6; border-right: 10px solid var(--accent); border-radius: 2px; }
+.aprev .ap-side { grid-row: 2 / 4; background: var(--panel-2); border-right: 1px solid var(--line); padding: 3px 4px; }
+.aprev .ap-side u { display: block; height: 7px; border-radius: 4px; background: var(--accent); }
+.aprev .ap-list { grid-column: 2; grid-row: 3; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.aprev .ap-list u { display: block; height: 7px; border-bottom: 1px solid var(--line-soft); background: linear-gradient(var(--text-3), var(--text-3)) 6px 3px / 55% 1px no-repeat; }
+.aprev .ap-list u:nth-child(2) { background-color: var(--row-on); }
+.aprev .ap-list u:nth-child(-n+2) { background-image: linear-gradient(var(--text), var(--text)); background-size: 60% 2px; }
+.aprev .ap-read { grid-column: 3; grid-row: 3; padding: 5px; display: flex; flex-direction: column; gap: 4px; }
+.aprev .ap-read u { display: block; height: 3px; background: var(--line); border-radius: 2px; }
+.aprev .ap-read u:first-child { height: 5px; width: 70%; background: var(--text); }
+.aprev::before { content: ""; grid-column: 2 / -1; grid-row: 2; border-bottom: 1px solid var(--line); background: linear-gradient(var(--text-3), var(--text-3)) 6px 4px / 50% 2px no-repeat; }
+
+/* Printing shows just the open message. */
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff; }
+  #topbar, #aolbar, #sidebar, #list, .split, #toasts, #compose, #drawer, #overlay, .reader-head .tools, .aol-reply, .facts, .notice .acts { display: none !important; }
+  #app { display: block !important; height: auto; padding: 0; }
+  #main { display: block !important; visibility: visible !important; box-shadow: none; overflow: visible; }
+  .reader-scroll { overflow: visible; }
+}
+
+/* AOL Mail has no protection card; the dashboard is under Tools. */
+#app.aol .guard { display: none; }
